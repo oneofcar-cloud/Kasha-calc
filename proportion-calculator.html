@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Калькулятор пропорций (сухой ↔ мокрый)</title>
+<meta name="description" content="Калькулятор пропорций для пересчёта из сухого веса в мокрый и обратно. Подходит для геркулеса/овсянки и т.п. Работает по ссылке через параметры URL.">
+<style>
+  :root {
+    --bg:#0f1115;
+    --panel:#161a22;
+    --txt:#e6e8ef;
+    --muted:#9aa3b2;
+    --accent:#4da3ff;
+    --ok:#6ee7b7;
+    --warn:#fbbf24;
+    --err:#f87171;
+    --border:#232838;
+    --input:#1c2230;
+    --shadow:0 8px 24px rgba(0,0,0,.35);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:linear-gradient(180deg,#0e1117,#0b0e13 60%,#0a0c10);
+    color:var(--txt);
+    font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Helvetica,Arial,sans-serif;
+    display:flex;align-items:stretch;justify-content:center;
+  }
+  .wrap{width:min(900px,100%);padding:28px}
+  header{margin:8px 0 20px}
+  h1{font-size:clamp(20px,4.6vw,28px);margin:0;font-weight:700;letter-spacing:.2px}
+  p.lead{color:var(--muted);margin:.45rem 0 0}
+  .card{
+    background:linear-gradient(180deg,var(--panel),#131723);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px;
+  }
+  .grid{display:grid;grid-template-columns:1fr;gap:14px}
+  @media (min-width:740px){ .grid{grid-template-columns:repeat(2,1fr)} }
+  label{display:block;font-weight:600;margin:0 0 6px}
+  .field{
+    background:var(--input);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:10px 12px;
+    display:flex;align-items:center;gap:10px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.01);
+  }
+  input[type="number"]{
+    width:100%;
+    background:transparent;border:0;outline:0;
+    color:var(--txt);font-size:16px;
+    appearance:textfield;
+  }
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{appearance:none;margin:0}
+  .suffix{color:var(--muted);white-space:nowrap}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{
+    appearance:none;border:1px solid var(--border);background:#131722;color:var(--txt);
+    padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer;
+  }
+  .btn:hover{border-color:#2b3246}
+  .btn.accent{background:linear-gradient(180deg,#2a62ff,#2a4df0);border-color:#2741d0}
+  .btn.ghost{background:#141925}
+  .btn.small{padding:8px 10px;font-size:14px}
+  .pill{
+    display:inline-flex;align-items:center;gap:10px;
+    padding:6px 10px;border-radius:99px;border:1px solid var(--border);background:#121725;color:var(--muted);font-size:14px
+  }
+  .switch{display:flex;gap:6px;background:#111622;border:1px solid var(--border);padding:4px;border-radius:10px}
+  .switch button{border:0;background:transparent;color:var(--muted);padding:6px 10px;border-radius:8px;cursor:pointer}
+  .switch button.active{background:#1a2130;color:var(--txt);font-weight:700}
+  .result{
+    background:linear-gradient(180deg,#0f1a28,#0f1726);
+    border:1px solid #1f2a40;border-radius:14px;padding:16px;margin-top:12px
+  }
+  .result h2{margin:0 0 6px;font-size:20px}
+  .mono{font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace}
+  .help{color:var(--muted);font-size:14px;margin-top:6px}
+  .footer{color:var(--muted);font-size:13px;margin-top:18px}
+  .eq{white-space:nowrap;overflow:auto}
+  .badge{display:inline-block;background:#152239;border:1px solid #2a3b5e;border-radius:999px;padding:2px 8px;color:#a8c1ff;font-size:12px}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Калькулятор пропорций: сухой → мокрый и обратно</h1>
+      <p class="lead">Укажите эталон (например, <span class="mono">80 г сухого → 316 г мокрого</span>) и желаемое количество. Ссылка обновляется автоматически — можно поделиться и открыть расчёт прямо по URL.</p>
+    </header>
+
+    <section class="card">
+      <div class="grid">
+        <div>
+          <label>Эталон (сухой → мокрый)</label>
+          <div class="field"><input id="dryRef" type="number" min="0" step="0.01" inputmode="decimal" placeholder="80"><span class="suffix">г (сух.)</span></div>
+          <div class="field" style="margin-top:8px"><input id="wetRef" type="number" min="0" step="0.01" inputmode="decimal" placeholder="316"><span class="suffix">г (мокр.)</span></div>
+          <div class="help">Коэффициент = мокрый / сухой. Должен быть &gt; 1.</div>
+        </div>
+
+        <div>
+          <label>Что посчитать?</label>
+          <div class="switch" role="tablist" aria-label="Направление пересчёта">
+            <button id="modeWet" class="active" data-mode="toWet">Из сухого → мокрый</button>
+            <button id="modeDry" data-mode="toDry">Из мокрого → сухой</button>
+          </div>
+
+          <div id="toWetBox" style="margin-top:8px">
+            <div class="field"><input id="dryIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="30"><span class="suffix">г (сух.)</span></div>
+          </div>
+
+          <div id="toDryBox" style="margin-top:8px; display:none">
+            <div class="field"><input id="wetIn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="120"><span class="suffix">г (мокр.)</span></div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <span class="pill"><input id="round1" type="radio" name="round" value="0" checked> <label for="round1">Точно</label></span>
+            <span class="pill"><input id="round2" type="radio" name="round" value="1"> <label for="round2">Округлять до 0,1 г</label></span>
+            <span class="pill"><input id="round3" type="radio" name="round" value="2"> <label for="round3">Округлять до 1 г</label></span>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <button class="btn small ghost" id="prefill1">Вставить пример 80→316 / 30</button>
+            <button class="btn small ghost" id="prefill2">Вставить пример 70→321 / 30</button>
+            <button class="btn small ghost" id="resetBtn">Сброс</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="result" id="resultBox" aria-live="polite">
+        <h2 id="resultTitle">Результат</h2>
+        <div id="resultValue" class="mono" style="font-size:22px;margin-bottom:6px">—</div>
+        <div class="help eq" id="eqLine">—</div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn accent" id="copyLink">Скопировать ссылку с расчётом</button>
+          <button class="btn" id="copyResult">Скопировать результат</button>
+        </div>
+        <div class="footer">
+          <span class="badge">URL-параметры</span>
+          <span>Поддерживаются: <span class="mono">?dry_ref=80&wet_ref=316&dry=30</span> или <span class="mono">?dry_ref=70&wet_ref=321&wet=120</span>. Режим определяется по наличию <span class="mono">dry</span> или <span class="mono">wet</span>.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script>
+(function(){
+  const $ = sel => document.querySelector(sel);
+  const dryRef = $('#dryRef');
+  const wetRef = $('#wetRef');
+  const dryIn  = $('#dryIn');
+  const wetIn  = $('#wetIn');
+  const modeWetBtn = $('#modeWet');
+  const modeDryBtn = $('#modeDry');
+  const toWetBox = $('#toWetBox');
+  const toDryBox = $('#toDryBox');
+  const resultValue = $('#resultValue');
+  const resultTitle = $('#resultTitle');
+  const eqLine = $('#eqLine');
+  const copyLinkBtn = $('#copyLink');
+  const copyResultBtn = $('#copyResult');
+  const prefill1 = $('#prefill1');
+  const prefill2 = $('#prefill2');
+  const resetBtn = $('#resetBtn');
+
+  function getRoundMode(){
+    const v = document.querySelector('input[name="round"]:checked')?.value ?? '0';
+    return parseInt(v,10);
+  }
+
+  function roundSmart(x){
+    const mode = getRoundMode();
+    if (!isFinite(x)) return x;
+    if (mode===2) return Math.round(x);            // до 1 г
+    if (mode===1) return Math.round(x*10)/10;      // до 0.1 г
+    return x;                                      // точно
+  }
+
+  function fmt(x){
+    if (!isFinite(x)) return '—';
+    const mode = getRoundMode();
+    if (mode===2) return String(Math.round(x));
+    if (mode===1) return (Math.round(x*10)/10).toFixed(1);
+    // "точно": показываем до 2 знаков, но без лишних нулей
+    const s = (Math.round(x*100)/100).toFixed(2);
+    return s.replace(/\.00$/,'').replace(/(\.\d)0$/,'$1');
+  }
+
+  function calc(){
+    const dr = parseFloat(dryRef.value);
+    const wr = parseFloat(wetRef.value);
+    const mode = modeWetBtn.classList.contains('active') ? 'toWet' : 'toDry';
+    const ratio = wr/dr;
+
+    if (!(dr>0) || !(wr>0)){
+      resultTitle.textContent = 'Результат';
+      resultValue.textContent = '—';
+      eqLine.textContent = 'Введите корректный эталон.';
+      updateURL(mode);
+      return;
+    }
+    if (!(ratio>0)){
+      resultTitle.textContent = 'Результат';
+      resultValue.textContent = '—';
+      eqLine.textContent = 'Коэффициент должен быть больше 0.';
+      updateURL(mode);
+      return;
+    }
+
+    if (mode==='toWet'){
+      const d = parseFloat(dryIn.value);
+      if (!(d>=0)){
+        resultValue.textContent = '—';
+        eqLine.textContent = 'Укажите массу сухого для пересчёта.';
+        updateURL(mode);
+        return;
+      }
+      const wet = d * ratio;
+      const wetR = roundSmart(wet);
+      resultTitle.textContent = 'Из сухого → мокрый';
+      resultValue.textContent = `${fmt(wetR)} г мокр.`;
+      eqLine.textContent = `X = (мокрый_эталон / сухой_эталон) × сухой = (${fmt(wr)} / ${fmt(dr)}) × ${fmt(d)} = ${fmt(wet)} г`;
+    } else {
+      const w = parseFloat(wetIn.value);
+      if (!(w>=0)){
+        resultValue.textContent = '—';
+        eqLine.textContent = 'Укажите массу мокрого для пересчёта.';
+        updateURL(mode);
+        return;
+      }
+      const dry = w / ratio;
+      const dryR = roundSmart(dry);
+      resultTitle.textContent = 'Из мокрого → сухой';
+      resultValue.textContent = `${fmt(dryR)} г сух.`;
+      eqLine.textContent = `X = мокрый / (мокрый_эталон / сухой_эталон) = ${fmt(w)} / (${fmt(wr)} / ${fmt(dr)}) = ${fmt(dry)} г`;
+    }
+
+    updateURL(mode);
+  }
+
+  function setMode(mode){
+    const toWet = mode==='toWet';
+    modeWetBtn.classList.toggle('active', toWet);
+    modeDryBtn.classList.toggle('active', !toWet);
+    toWetBox.style.display = toWet ? '' : 'none';
+    toDryBox.style.display = toWet ? 'none' : '';
+    calc();
+  }
+
+  function updateURL(mode){
+    const params = new URLSearchParams();
+    const dr = dryRef.value;
+    const wr = wetRef.value;
+    if (dr) params.set('dry_ref', dr);
+    if (wr) params.set('wet_ref', wr);
+    if (mode==='toWet'){
+      if (dryIn.value) params.set('dry', dryIn.value);
+    } else {
+      if (wetIn.value) params.set('wet', wetIn.value);
+    }
+    const round = getRoundMode();
+    if (round) params.set('round', String(round));
+    const newUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+    history.replaceState(null, '', newUrl);
+  }
+
+  function loadFromURL(){
+    const sp = new URLSearchParams(location.search);
+    const dr = sp.get('dry_ref');
+    const wr = sp.get('wet_ref');
+    const d  = sp.get('dry');
+    const w  = sp.get('wet');
+    const r  = sp.get('round');
+
+    if (dr!==null) dryRef.value = dr;
+    if (wr!==null) wetRef.value = wr;
+
+    if (w!==null && w!==''){
+      setMode('toDry');
+      wetIn.value = w;
+    } else {
+      setMode('toWet');
+      if (d!==null) dryIn.value = d;
+    }
+
+    if (r==='1' || r==='2'){
+      document.querySelector(`input[name="round"][value="${r}"]`).checked = true;
+    }
+    calc();
+  }
+
+  // Events
+  [dryRef, wetRef, dryIn, wetIn].forEach(el => el.addEventListener('input', calc));
+  document.querySelectorAll('input[name="round"]').forEach(el => el.addEventListener('change', calc));
+
+  modeWetBtn.addEventListener('click', ()=>setMode('toWet'));
+  modeDryBtn.addEventListener('click', ()=>setMode('toDry'));
+
+  copyLinkBtn.addEventListener('click', async ()=>{
+    try{
+      await navigator.clipboard.writeText(location.href);
+      copyLinkBtn.textContent = 'Ссылка скопирована';
+      setTimeout(()=>copyLinkBtn.textContent='Скопировать ссылку с расчётом',1400);
+    }catch(e){
+      alert('Не удалось скопировать ссылку: ' + e);
+    }
+  });
+
+  copyResultBtn.addEventListener('click', async ()=>{
+    try{
+      await navigator.clipboard.writeText(resultValue.textContent);
+      copyResultBtn.textContent = 'Результат скопирован';
+      setTimeout(()=>copyResultBtn.textContent='Скопировать результат',1400);
+    }catch(e){
+      alert('Не удалось скопировать: ' + e);
+    }
+  });
+
+  prefill1.addEventListener('click', ()=>{
+    dryRef.value = 80; wetRef.value = 316; setMode('toWet'); dryIn.value = 30; calc();
+  });
+  prefill2.addEventListener('click', ()=>{
+    dryRef.value = 70; wetRef.value = 321; setMode('toWet'); dryIn.value = 30; calc();
+  });
+  resetBtn.addEventListener('click', ()=>{
+    dryRef.value = ''; wetRef.value = ''; dryIn.value = ''; wetIn.value = '';
+    setMode('toWet'); history.replaceState(null,'',location.pathname); calc();
+  });
+
+  // Init
+  loadFromURL();
+})();
+</script>
+</body>
+</html>
